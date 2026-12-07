@@ -1,426 +1,60 @@
-<!DOCTYPE html>
-<html lang="hi">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#0b0b0b">
-<meta name="mobile-web-app-capable" content="yes">
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png">
-<title>Octa Drum Pad</title>
-<style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:manipulation}
-html,body{margin:0;height:100%;background:#000;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden}
-#app{height:100%;display:flex;flex-direction:column;gap:6px;padding:6px;background:#0b0b0b}
-.row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-button{font:inherit;font-size:11px;font-weight:700;line-height:1.1;color:#fff;border:2px solid #7a7a7a;border-radius:8px;background:linear-gradient(#4a4a4a,#222);padding:4px 8px;min-height:34px;cursor:pointer}
-button:active{filter:brightness(1.5)}
-button[aria-pressed=true]{border-color:#ffb300;color:#ffd54f}
-.blue{background:linear-gradient(#3b82f6,#1d4ed8);border-color:#9cc3ff;font-size:20px;min-width:38px}
-.purple{background:linear-gradient(#7c6df0,#4338ca);border-color:#c4b5fd}
-.green{background:linear-gradient(#22c55e,#15803d);border-color:#86efac}
-.save{background:linear-gradient(#ec4899,#7c3aed);border-color:#f0abfc}
-.load{background:linear-gradient(#3b82f6,#9333ea);border-color:#c4b5fd}
-#kitName{min-width:96px;max-width:120px;text-align:center;color:#ffd54f;font-weight:800;font-size:14px;line-height:1.1}
-.sl{display:flex;flex-direction:column;align-items:center;font-size:10px;font-weight:700;min-width:90px;flex:1;max-width:160px}
-.sl input{width:100%;accent-color:#ffb300;margin:2px 0}
-#sel{color:#4aa3ff;font-weight:800;font-size:12px}
-.bank.act{background:linear-gradient(#ef4444,#991b1b);border-color:#fca5a5}
-#ttl{font-size:11px;font-weight:700;flex:1;min-width:120px}
-#midiSt{font-size:11px;font-weight:800}
-#midiSt.ok{color:#4ade80}#midiSt.no{color:#f87171}
-.fav{flex:1;min-width:0;padding:2px;font-size:11px}
-.fav.has{border-color:#ffb300}
-#favLbl{font-size:11px;font-weight:800;color:#ffb300}
-.pad em{display:block;font-size:11px;font-weight:600;font-style:normal;opacity:.85;max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:2px auto 0;color:#ffd54f}
-.box .wide{width:100%;margin:6px 0;padding:10px;font-size:13px}
-#rot{display:none;text-align:center;font-size:11px;color:#ffb300}
-#pads{flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:10px;min-height:0;padding:2px}
-.pad{position:relative;border-radius:18px;border:3px solid #a9a9b4;background:radial-gradient(ellipse at 50% 30%,#3d3d3d,#101010);color:#fff;font-size:clamp(16px,3.6vw,30px);font-weight:800;touch-action:none;transition:transform .05s}
-.pad.sel{border-color:#4aa3ff}
-.pad.hit{background:radial-gradient(ellipse at 50% 30%,#ffe082,#ff8f00);color:#000;transform:scale(.97)}
-.pad small{display:none;position:absolute;right:10px;bottom:6px;font-size:13px;opacity:.7}
-body.map .pad small{display:block}
-@media (orientation:portrait){#pads{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(4,1fr)}#rot{display:block}}
-#modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:10}
-#modal.show{display:flex}
-.box{background:#1a1a1a;border:2px solid #666;border-radius:14px;padding:16px;width:min(92vw,420px);max-height:92vh;overflow:auto}
-.box h3{margin:0 0 10px;font-size:16px;color:#ffd54f}
-.box label{display:block;margin:10px 0;font-size:13px}
-.box input[type=range]{width:100%;accent-color:#ffb300}
-.box select{width:100%;padding:8px;font-size:14px;background:#2a2a2a;color:#fff;border:1px solid #666;border-radius:6px}
-#toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#222;border:1px solid #ffb300;color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90vw;text-align:center}
-#toast.show{opacity:1}
-</style>
-</head>
-<body>
-<div id="app">
-  <div class="row">
-    <button class="blue" id="kitPrev">−</button>
-    <div id="kitName">Classic Kit</div>
-    <button class="blue" id="kitNext">+</button>
-    <button id="bEdit" data-t="edit">EDIT<br><span>OFF</span></button>
-    <button class="purple" id="bName">NAME</button>
-    <button id="bFx">FX/<br>ADV</button>
-    <button class="green" id="bPadEdit">PAD<br>EDIT</button>
-    <div class="sl">VOL<input type="range" id="vol" min="0" max="1" step="0.01"></div>
-    <div class="sl">PITCH<input type="range" id="pitch" min="-12" max="12" step="1"></div>
-    <button class="save" id="bSave">SAVE</button>
-    <button class="load" id="bLoad">LOAD</button>
-    <button id="bVel" data-t="vel">VEL<br><span>OFF</span></button>
-    <button id="bMap" data-t="map">MAP<br><span>OFF</span></button>
-  </div>
-  <div class="row">
-    <span id="sel">Selected: PAD 1</span>
-    <button class="bank" id="bkA">BANK A</button>
-    <button class="bank" id="bkB">BANK B</button>
-    <button class="bank" id="bkAB">A+B</button>
-    <span id="ttl">OCTA DRUM PAD · SHUBHAM</span>
-    <span id="midiSt" class="no">MIDI status: disconnected</span>
-    <button id="bMidi">MIDI<br><span>OFF</span></button>
-    <button id="bCc">CC<br>CTRL</button>
-  </div>
-  <div class="row" id="favRow"><span id="favLbl">★FAV</span></div>
-  <div id="rot">📱 बेहतर अनुभव के लिए फ़ोन को आड़ा (landscape) कर लें</div>
-  <div id="pads"></div>
-</div>
-<div id="modal"><div class="box" id="box"></div></div>
-<input type="file" id="fileIn" accept="audio/*" multiple hidden>
-<div id="toast"></div>
+name: Build APK
 
-<script>
-"use strict";
-const $=s=>document.querySelector(s);
-const TYPES={kick:'Kick',snare:'Snare',hat:'Hi-Hat',ohat:'Open Hat',clap:'Clap',tom:'Tom',crash:'Crash',cowbell:'Cowbell',rim:'Rim Shot',tabla:'Tabla',dhol:'Dhol Bass',conga:'Conga',b808:'808 Bass'};
-const P=(t,tune=0,decay=1)=>({t,tune,decay});
-const PRESETS=[
- {name:'Classic Kit',
-  A:[P('kick'),P('snare'),P('hat'),P('ohat'),P('tom'),P('tom',-5),P('tom',4),P('crash')],
-  B:[P('clap'),P('rim'),P('cowbell'),P('hat',3),P('kick',-3),P('snare',2),P('tom',7),P('ohat',3)]},
- {name:'Electro 808',
-  A:[P('b808'),P('clap'),P('hat'),P('ohat'),P('snare'),P('cowbell'),P('tom',5),P('crash')],
-  B:[P('kick',2),P('rim'),P('hat',5),P('clap',3),P('tom',-3),P('conga',2),P('b808',5),P('crash',2)]},
- {name:'Dholak Beat',
-  A:[P('dhol'),P('tabla'),P('tabla',4),P('tabla',7),P('conga',-2),P('conga',2),P('clap'),P('cowbell')],
-  B:[P('dhol',3),P('tabla',-4),P('tabla',9),P('tabla',2),P('rim'),P('hat',2),P('ohat'),P('crash')]},
- {name:'Mix Kit',
-  A:[P('kick'),P('tabla'),P('snare'),P('conga'),P('hat'),P('tabla',5),P('clap'),P('dhol')],
-  B:[P('b808'),P('tabla',-3),P('rim'),P('conga',3),P('ohat'),P('tabla',8),P('cowbell'),P('crash')]}
-];
-const KEYS=['a','s','d','f','j','k','l',';'];
-const R={edit:false,vel:false,map:false,midi:false,cc:false,sel:0};
-function defaultState(){return {kit:0,bank:'A',vol:0.8,pitch:0,rev:0.15,del:0,delT:0.3,kits:JSON.parse(JSON.stringify(PRESETS))};}
-let S=defaultState();
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
 
-/* ---------- storage ---------- */
-function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
-function lsSet(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}
-let toastTm;
-function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastTm);toastTm=setTimeout(()=>t.classList.remove('show'),2200);}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
-/* ---------- audio ---------- */
-let ctx,bus,master,noiseBuf,revSend,delSend,delay;
-const BUFS={};
-const DB={
-  db:null,
-  open(){return new Promise((res,rej)=>{
-    if(this.db)return res(this.db);
-    const r=indexedDB.open('octa_samples',1);
-    r.onupgradeneeded=()=>r.result.createObjectStore('s');
-    r.onsuccess=()=>{this.db=r.result;res(this.db);};
-    r.onerror=()=>rej(r.error);
-  });},
-  async put(k,v){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('s','readwrite');t.objectStore('s').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error);});},
-  async del(k){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('s','readwrite');t.objectStore('s').delete(k);t.oncomplete=res;t.onerror=()=>rej(t.error);});},
-  async all(){const db=await this.open();return new Promise((res,rej)=>{
-    const st=db.transaction('s').objectStore('s');
-    const kr=st.getAllKeys(),vr=st.getAll();
-    vr.onsuccess=()=>res(kr.result.map((k,i)=>[k,vr.result[i]]));
-    vr.onerror=()=>rej(vr.error);
-  });}
-};
-function makeImpulse(sec){
-  const n=Math.floor(ctx.sampleRate*sec),b=ctx.createBuffer(2,n,ctx.sampleRate);
-  for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.5);}
-  return b;
-}
-function initAudio(){
-  if(ctx){if(ctx.state==='suspended')ctx.resume();return;}
-  ctx=new (window.AudioContext||window.webkitAudioContext)();
-  master=ctx.createGain();master.gain.value=S.vol;
-  const comp=ctx.createDynamicsCompressor();
-  master.connect(comp);comp.connect(ctx.destination);
-  bus=ctx.createGain();bus.connect(master);
-  const conv=ctx.createConvolver();conv.buffer=makeImpulse(1.6);
-  revSend=ctx.createGain();revSend.gain.value=S.rev;
-  bus.connect(revSend);revSend.connect(conv);conv.connect(master);
-  delay=ctx.createDelay(1.5);delay.delayTime.value=S.delT;
-  const fb=ctx.createGain();fb.gain.value=0.35;
-  delSend=ctx.createGain();delSend.gain.value=S.del;
-  bus.connect(delSend);delSend.connect(delay);delay.connect(fb);fb.connect(delay);delay.connect(master);
-  noiseBuf=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
-  const nd=noiseBuf.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
-}
-function applyAudioParams(){
-  if(!ctx)return;
-  master.gain.value=S.vol;revSend.gain.value=S.rev;delSend.gain.value=S.del;delay.delayTime.value=S.delT;
-}
-function tone(type,f0,f1,dur,amp,t,glide){
-  const o=ctx.createOscillator(),g=ctx.createGain();
-  o.type=type;o.frequency.setValueAtTime(f0,t);
-  o.frequency.exponentialRampToValueAtTime(Math.max(f1,20),t+glide);
-  g.gain.setValueAtTime(amp,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
-  o.connect(g);g.connect(bus);o.start(t);o.stop(t+dur+0.05);
-}
-function noise(ft,freq,q,dur,amp,t){
-  const s=ctx.createBufferSource();s.buffer=noiseBuf;
-  const f=ctx.createBiquadFilter();f.type=ft;f.frequency.value=freq;f.Q.value=q;
-  const g=ctx.createGain();g.gain.setValueAtTime(amp,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
-  s.connect(f);f.connect(g);g.connect(bus);s.start(t,Math.random(),dur+0.05);
-}
-function voice(c,v){
-  const t=ctx.currentTime+0.005,f=Math.pow(2,(S.pitch+c.tune)/12),d=c.decay;
-  if(c.k&&BUFS[c.k]){
-    const src=ctx.createBufferSource();src.buffer=BUFS[c.k];src.playbackRate.value=f;
-    const g=ctx.createGain();g.gain.value=v;
-    src.connect(g);g.connect(bus);src.start(t);return;
-  }
-  switch(c.t){
-    case 'kick':tone('sine',160*f,45*f,0.45*d,1.0*v,t,0.12);noise('lowpass',1200,1,0.02,0.3*v,t);break;
-    case 'snare':tone('triangle',200*f,120*f,0.12*d,0.5*v,t,0.08);noise('highpass',1800*f,0.7,0.22*d,0.7*v,t);break;
-    case 'hat':noise('highpass',7000*f,0.8,0.06*d,0.5*v,t);break;
-    case 'ohat':noise('highpass',6500*f,0.8,0.4*d,0.45*v,t);break;
-    case 'clap':[0,0.012,0.024].forEach(o=>noise('bandpass',1500*f,1.2,0.03,0.6*v,t+o));noise('bandpass',1400*f,1.2,0.18*d,0.5*v,t+0.036);break;
-    case 'tom':tone('sine',220*f,90*f,0.4*d,0.9*v,t,0.2);break;
-    case 'crash':noise('highpass',5000*f,0.6,1.2*d,0.5*v,t);break;
-    case 'cowbell':tone('square',540*f,540*f,0.25*d,0.22*v,t,0.01);tone('square',800*f,800*f,0.25*d,0.22*v,t,0.01);break;
-    case 'rim':tone('triangle',1700*f,1500*f,0.05*d,0.6*v,t,0.03);noise('highpass',3000,1,0.03,0.3*v,t);break;
-    case 'tabla':tone('sine',520*f,470*f,0.45*d,0.8*v,t,0.3);tone('sine',1040*f,940*f,0.2*d,0.2*v,t,0.2);noise('bandpass',2500,2,0.015,0.3*v,t);break;
-    case 'dhol':tone('sine',130*f,60*f,0.55*d,1.0*v,t,0.15);noise('lowpass',400,1,0.12,0.4*v,t);break;
-    case 'conga':tone('sine',340*f,260*f,0.28*d,0.8*v,t,0.1);noise('bandpass',1800,2,0.02,0.3*v,t);break;
-    case 'b808':tone('sine',70*f,42*f,1.0*d,1.0*v,t,0.3);break;
-  }
-}
-function trigger(i,vel){
-  initAudio();
-  const kit=S.kits[S.kit];
-  (S.bank==='AB'?['A','B']:[S.bank]).forEach(b=>voice(kit[b][i],vel==null?1:vel));
-}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
 
-/* ---------- UI ---------- */
-const pads=[];
-function buildPads(){
-  const box=$('#pads');
-  for(let i=0;i<8;i++){
-    const el=document.createElement('button');
-    el.className='pad';el.innerHTML='PAD '+(i+1)+'<small>'+KEYS[i].toUpperCase()+'</small><em></em>';
-    el.addEventListener('pointerdown',e=>{
-      e.preventDefault();select(i);flash(i);
-      let vel=1;
-      if(R.vel){const r=el.getBoundingClientRect();const dx=(e.clientX-r.left)/r.width-0.5,dy=(e.clientY-r.top)/r.height-0.5;vel=Math.max(0.25,1-Math.hypot(dx,dy)*1.6);}
-      trigger(i,vel);
-      if(R.edit)openPadEdit();
-    });
-    el.addEventListener('contextmenu',e=>e.preventDefault());
-    box.appendChild(el);pads.push(el);
-  }
-}
-function flash(i){const el=pads[i];el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),130);}
-function select(i){R.sel=i;pads.forEach((p,k)=>p.classList.toggle('sel',k===i));$('#sel').textContent='Selected: PAD '+(i+1);}
-function refreshUI(){
-  $('#kitName').textContent=S.kits[S.kit].name;
-  $('#vol').value=S.vol;$('#pitch').value=S.pitch;
-  $('#bkA').classList.toggle('act',S.bank==='A');
-  $('#bkB').classList.toggle('act',S.bank==='B');
-  $('#bkAB').classList.toggle('act',S.bank==='AB');
-  select(R.sel);
-  const showBank=S.bank==='B'?'B':'A';
-  pads.forEach((p,k)=>{const cc=S.kits[S.kit][showBank][k];p.querySelector('em').textContent=(cc&&cc.k)?'♪ '+(cc.fn||'file'):'';});
-  document.querySelectorAll('.fav').forEach((b,i)=>b.classList.toggle('has',!!lsGet('octa_fav_'+i)));
-}
-function applyState(o){
-  const d=defaultState();S=Object.assign(d,o);
-  if(!Array.isArray(S.kits)||S.kits.length<1)S.kits=d.kits;
-  if(S.kit>=S.kits.length)S.kit=0;
-  applyAudioParams();refreshUI();
-}
-function changeKit(n){S.kit=(S.kit+n+S.kits.length)%S.kits.length;refreshUI();}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
 
-/* toggles */
-function setToggle(btn,on){btn.setAttribute('aria-pressed',on);const s=btn.querySelector('span');if(s)s.textContent=on?'ON':'OFF';}
-document.querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>{
-  const k=b.dataset.t;R[k]=!R[k];setToggle(b,R[k]);
-  if(k==='map')document.body.classList.toggle('map',R.map);
-}));
+      - name: Web files ko www folder me rakho
+        run: |
+          mkdir www
+          cp index.html manifest.json sw.js icon-192.png icon-512.png www/
 
-/* sliders */
-$('#vol').addEventListener('input',e=>{S.vol=+e.target.value;applyAudioParams();});
-$('#pitch').addEventListener('input',e=>{S.pitch=+e.target.value;});
-$('#kitPrev').addEventListener('click',()=>changeKit(-1));
-$('#kitNext').addEventListener('click',()=>changeKit(1));
-$('#bkA').addEventListener('click',()=>{S.bank='A';refreshUI();});
-$('#bkB').addEventListener('click',()=>{S.bank='B';refreshUI();});
-$('#bkAB').addEventListener('click',()=>{S.bank='AB';refreshUI();});
-$('#bName').addEventListener('click',()=>{
-  const n=prompt('किट का नाम लिखें:',S.kits[S.kit].name);
-  if(n&&n.trim()){S.kits[S.kit].name=n.trim().slice(0,16);refreshUI();}
-});
+      - name: Capacitor install aur Android project banao
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          cat > capacitor.config.json <<'CFG'
+          {
+            "appId": "com.shubham.drumpad",
+            "appName": "Octa Drum Pad",
+            "webDir": "www",
+            "backgroundColor": "#0b0b0b"
+          }
+          CFG
+          npx cap add android
 
-/* save / load */
-$('#bSave').addEventListener('click',()=>toast(lsSet('octa_save',JSON.stringify(S))?'सेव हो गया ✓':'सेव नहीं हो पाया'));
-function loadSetup(){
-  const v=lsGet('octa_save');if(!v){toast('कोई सेव किया हुआ सेटअप नहीं मिला');return;}
-  try{applyState(JSON.parse(v));toast('लोड हो गया ✓');}catch(e){toast('लोड में दिक्कत आई');}
-}
-$('#bLoad').addEventListener('click',()=>{
-  modal('<h3>LOAD</h3>'+
-    '<button class="wide" id="ld_audio">🎵 8 ऑडियो फ़ाइलें एक साथ लोड करें</button>'+
-    '<div style="font-size:12px;opacity:.8;margin-bottom:8px">एक साथ 8 फ़ाइलें चुनें। वे नाम के क्रम से PAD 1 से PAD 8 पर लगेंगी (जैसे 1.wav, 2.wav ... 8.wav)। 8 से कम चुनीं तो बाकी पैड की आवाज़ वैसी ही रहेगी।</div>'+
-    '<button class="wide" id="ld_setup">💾 सेव किया हुआ सेटअप लोड करें</button>'+
-    '<button class="wide" id="ld_close">बंद करें</button>');
-  $('#ld_audio').onclick=()=>{R.fm='all';$('#fileIn').click();};
-  $('#ld_setup').onclick=()=>{closeModal();loadSetup();};
-  $('#ld_close').onclick=closeModal;
-});
+      - name: Screen landscape me lock karo
+        run: sed -i '0,/<activity/s//<activity android:screenOrientation="landscape"/' android/app/src/main/AndroidManifest.xml
 
-/* favourites */
-(function(){
-  const row=$('#favRow');
-  for(let i=0;i<10;i++){
-    const b=document.createElement('button');b.className='fav';b.textContent='·'+(i+1);row.appendChild(b);
-    let tm=null,long=false;
-    b.addEventListener('pointerdown',()=>{
-      long=false;
-      tm=setTimeout(()=>{long=true;lsSet('octa_fav_'+i,JSON.stringify(S));b.classList.add('has');toast('FAV '+(i+1)+' में सेव हुआ ✓');},650);
-    });
-    b.addEventListener('pointerup',()=>{
-      clearTimeout(tm);if(long)return;
-      const v=lsGet('octa_fav_'+i);
-      if(!v){toast('FAV '+(i+1)+' खाली है — सेव करने के लिए लंबा दबाएँ');return;}
-      try{applyState(JSON.parse(v));toast('FAV '+(i+1)+' लोड हुआ');}catch(e){}
-    });
-    ['pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>clearTimeout(tm)));
-  }
-})();
+      - name: Dark theme set karo (safed patti hatane ke liye)
+        run: |
+          sed -i 's|<item name="android:background">@null</item>|<item name="android:background">@null</item><item name="android:windowBackground">#0B0B0B</item><item name="android:statusBarColor">#0B0B0B</item><item name="android:navigationBarColor">#0B0B0B</item>|' android/app/src/main/res/values/styles.xml
 
-/* modals */
-function modal(html){$('#box').innerHTML=html;$('#modal').classList.add('show');}
-function closeModal(){$('#modal').classList.remove('show');}
-$('#modal').addEventListener('pointerdown',e=>{if(e.target.id==='modal')closeModal();});
+      - name: Sync aur APK build
+        run: |
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
-function openPadEdit(){
-  const b=S.bank==='B'?'B':'A',c=S.kits[S.kit][b][R.sel];
-  modal('<h3>PAD '+(R.sel+1)+' (Bank '+b+')</h3>'+
-    '<label>आवाज़ (Sound)<select id="pe_t">'+Object.keys(TYPES).map(k=>'<option value="'+k+'"'+(k===c.t?' selected':'')+'>'+TYPES[k]+'</option>').join('')+'</select></label>'+
-    '<label>Tune: <b id="pe_tv">'+c.tune+'</b><input id="pe_tune" type="range" min="-12" max="12" step="1" value="'+c.tune+'"></label>'+
-    '<label>Decay: <b id="pe_dv">'+c.decay+'</b><input id="pe_d" type="range" min="0.3" max="2.5" step="0.1" value="'+c.decay+'"></label>'+
-    '<button class="wide" id="pe_file">🎵 इस पैड पर ऑडियो फ़ाइल लगाएँ</button>'+
-    (c.k?'<div style="font-size:12px;color:#ffd54f">♪ '+(c.fn||'file')+'</div><button class="wide" id="pe_rm">✖ फ़ाइल हटाकर पहले वाली आवाज़ लौटाएँ</button>':'')+
-    '<div class="row"><button id="pe_test">▶ Test</button><button id="pe_close">बंद करें</button></div>');
-  const test=()=>{initAudio();voice(c,1);};
-  $('#pe_t').onchange=e=>{c.t=e.target.value;test();};
-  $('#pe_tune').oninput=e=>{c.tune=+e.target.value;$('#pe_tv').textContent=c.tune;};
-  $('#pe_tune').onchange=test;
-  $('#pe_d').oninput=e=>{c.decay=+e.target.value;$('#pe_dv').textContent=c.decay;};
-  $('#pe_d').onchange=test;
-  $('#pe_test').onclick=test;$('#pe_close').onclick=closeModal;
-  $('#pe_file').onclick=()=>{R.fm='one';$('#fileIn').click();};
-  const rm=$('#pe_rm');
-  if(rm)rm.onclick=async()=>{try{await DB.del(c.k);}catch(e){}delete BUFS[c.k];delete c.k;delete c.fn;refreshUI();closeModal();toast('फ़ाइल हटा दी गई');};
-}
-$('#bPadEdit').addEventListener('click',openPadEdit);
-
-$('#bFx').addEventListener('click',()=>{
-  modal('<h3>FX / ADVANCED</h3>'+
-    '<label>Reverb: <b id="fx_rv">'+S.rev+'</b><input id="fx_r" type="range" min="0" max="1" step="0.05" value="'+S.rev+'"></label>'+
-    '<label>Delay (Echo): <b id="fx_dv">'+S.del+'</b><input id="fx_d" type="range" min="0" max="1" step="0.05" value="'+S.del+'"></label>'+
-    '<label>Delay Time (सेकंड): <b id="fx_tv">'+S.delT+'</b><input id="fx_t" type="range" min="0.05" max="1" step="0.05" value="'+S.delT+'"></label>'+
-    '<div class="row"><button id="fx_reset">किट रीसेट</button><button id="fx_close">बंद करें</button></div>');
-  $('#fx_r').oninput=e=>{S.rev=+e.target.value;$('#fx_rv').textContent=S.rev;applyAudioParams();};
-  $('#fx_d').oninput=e=>{S.del=+e.target.value;$('#fx_dv').textContent=S.del;applyAudioParams();};
-  $('#fx_t').oninput=e=>{S.delT=+e.target.value;$('#fx_tv').textContent=S.delT;applyAudioParams();};
-  $('#fx_reset').onclick=()=>{if(confirm('इस किट के सारे बदलाव हटाकर ओरिजिनल करें?')){S.kits[S.kit]=JSON.parse(JSON.stringify(PRESETS[S.kit]||PRESETS[0]));refreshUI();toast('किट रीसेट हो गई');}};
-  $('#fx_close').onclick=closeModal;
-});
-
-/* keyboard */
-document.addEventListener('keydown',e=>{
-  if(e.repeat||$('#modal').classList.contains('show'))return;
-  let i=KEYS.indexOf(e.key.toLowerCase());
-  if(i<0&&/^[1-8]$/.test(e.key))i=+e.key-1;
-  if(i>=0){select(i);flash(i);trigger(i,1);}
-});
-
-/* MIDI */
-let midi=null;
-function midiStatus(){
-  let n=0;if(midi)midi.inputs.forEach(()=>n++);
-  const ok=R.midi&&n>0,el=$('#midiSt');
-  el.textContent='MIDI status: '+(ok?'connected':'disconnected');el.className=ok?'ok':'no';
-}
-function midiMsg(e){
-  if(!R.midi)return;
-  const [st,d1,d2]=e.data,cmd=st&0xf0;
-  if(cmd===0x90&&d2>0&&d1>=36&&d1<=43){const i=d1-36;select(i);flash(i);trigger(i,d2/127);}
-  else if(cmd===0xB0&&R.cc){
-    if(d1===7){S.vol=d2/127;applyAudioParams();refreshUI();}
-    else if(d1===1){S.pitch=Math.round(d2/127*24-12);refreshUI();}
-  }
-}
-function bindMidi(){if(!midi)return;midi.inputs.forEach(inp=>{inp.onmidimessage=midiMsg;});midiStatus();}
-$('#bMidi').addEventListener('click',async()=>{
-  const b=$('#bMidi');
-  if(R.midi){R.midi=false;setToggle(b,false);midiStatus();return;}
-  if(!navigator.requestMIDIAccess){toast('इस ब्राउज़र में MIDI सपोर्ट नहीं है');return;}
-  try{
-    if(!midi){midi=await navigator.requestMIDIAccess();midi.onstatechange=bindMidi;}
-    R.midi=true;setToggle(b,true);bindMidi();
-  }catch(e){toast('MIDI की अनुमति नहीं मिली');}
-});
-$('#bCc').addEventListener('click',()=>{R.cc=!R.cc;$('#bCc').setAttribute('aria-pressed',R.cc);toast(R.cc?'CC कंट्रोल चालू (CC7=Vol, CC1=Pitch)':'CC कंट्रोल बंद');});
-
-/* start */
-async function assignFile(file,bank,i){
-  const key=S.kit+'_'+bank+'_'+i;
-  const ab=await file.arrayBuffer();
-  initAudio();
-  const buf=await ctx.decodeAudioData(ab.slice(0));
-  try{await DB.put(key,ab);}catch(e){}
-  BUFS[key]=buf;
-  const c=S.kits[S.kit][bank][i];c.k=key;c.fn=file.name.slice(0,24);
-}
-const escapeHtml=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-$('#fileIn').addEventListener('change',async e=>{
-  const files=Array.from(e.target.files);e.target.value='';
-  if(!files.length)return;
-  const all=R.fm!=='one';
-  if(all)files.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
-  const start=all?0:R.sel,max=all?8:1;
-  const bank=S.bank==='B'?'B':'A';
-  const log=[];let n=0;
-  for(let j=0;j<files.length;j++){
-    const f=files[j],pi=start+j;
-    if(j>=max||pi>=8){log.push('— '+f.name+': छोड़ी गई (8 से ज़्यादा)');continue;}
-    const mb=(f.size/1048576).toFixed(1);
-    if(f.size>25*1024*1024){log.push('✖ PAD '+(pi+1)+' · '+f.name+': बहुत बड़ी ('+mb+' MB, 25 MB तक ठीक है)');continue;}
-    try{await assignFile(f,bank,pi);n++;log.push('✔ PAD '+(pi+1)+' · '+f.name+' ('+mb+' MB)');}
-    catch(err){log.push('✖ PAD '+(pi+1)+' · '+f.name+': नहीं खुली — '+((err&&err.message)||'WAV फ़ाइल चुनें'));}
-  }
-  refreshUI();
-  modal('<h3>लोड रिपोर्ट (BANK '+bank+')</h3>'+
-    '<div style="font-size:12px;margin-bottom:8px">आपने '+files.length+' फ़ाइल चुनीं, '+n+' लगीं।</div>'+
-    '<div style="font-size:12px;line-height:1.6;word-break:break-all">'+log.map(escapeHtml).join('<br>')+'</div>'+
-    '<button class="wide" id="lr_close">ठीक है</button>');
-  $('#lr_close').onclick=closeModal;
-});
-async function preload(){
-  try{const all=await DB.all();for(const kv of all){try{BUFS[kv[0]]=await ctx.decodeAudioData(kv[1].slice(0));}catch(e){}}}catch(e){}
-}
-buildPads();refreshUI();
-try{initAudio();preload();}catch(e){}
-document.addEventListener('contextmenu',e=>e.preventDefault());
-document.addEventListener('pointerdown',()=>{if(ctx&&ctx.state==='suspended')ctx.resume();},{passive:true});
-if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigator.serviceWorker.register('sw.js').catch(()=>{});}
-</script>
-</body>
-</html>
+      - name: APK upload karo
+        uses: actions/upload-artifact@v4
+        with:
+          name: octa-drum-pad-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
