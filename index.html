@@ -389,21 +389,29 @@ async function assignFile(file,bank,i){
   BUFS[key]=buf;
   const c=S.kits[S.kit][bank][i];c.k=key;c.fn=file.name.slice(0,24);
 }
+const escapeHtml=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 $('#fileIn').addEventListener('change',async e=>{
   const files=Array.from(e.target.files);e.target.value='';
   if(!files.length)return;
   const all=R.fm!=='one';
   if(all)files.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
   const start=all?0:R.sel,max=all?8:1;
-  const bank=S.bank==='B'?'B':'A';let n=0;
-  if(all&&files.length>8)toast('सिर्फ़ पहली 8 फ़ाइलें ली जाएँगी');
-  for(let j=0;j<files.length&&j<max&&start+j<8;j++){
-    const f=files[j];
-    if(f.size>10*1024*1024){toast('"'+f.name+'" बहुत बड़ी है (10MB तक ठीक है)');continue;}
-    try{await assignFile(f,bank,start+j);n++;}catch(err){toast('"'+f.name+'" नहीं खुल पाई — WAV फ़ाइल चुनें');}
+  const bank=S.bank==='B'?'B':'A';
+  const log=[];let n=0;
+  for(let j=0;j<files.length;j++){
+    const f=files[j],pi=start+j;
+    if(j>=max||pi>=8){log.push('— '+f.name+': छोड़ी गई (8 से ज़्यादा)');continue;}
+    const mb=(f.size/1048576).toFixed(1);
+    if(f.size>25*1024*1024){log.push('✖ PAD '+(pi+1)+' · '+f.name+': बहुत बड़ी ('+mb+' MB, 25 MB तक ठीक है)');continue;}
+    try{await assignFile(f,bank,pi);n++;log.push('✔ PAD '+(pi+1)+' · '+f.name+' ('+mb+' MB)');}
+    catch(err){log.push('✖ PAD '+(pi+1)+' · '+f.name+': नहीं खुली — '+((err&&err.message)||'WAV फ़ाइल चुनें'));}
   }
-  closeModal();refreshUI();
-  if(n)toast(n+' फ़ाइल लगाई गई ✓ (BANK '+bank+')');
+  refreshUI();
+  modal('<h3>लोड रिपोर्ट (BANK '+bank+')</h3>'+
+    '<div style="font-size:12px;margin-bottom:8px">आपने '+files.length+' फ़ाइल चुनीं, '+n+' लगीं।</div>'+
+    '<div style="font-size:12px;line-height:1.6;word-break:break-all">'+log.map(escapeHtml).join('<br>')+'</div>'+
+    '<button class="wide" id="lr_close">ठीक है</button>');
+  $('#lr_close').onclick=closeModal;
 });
 async function preload(){
   try{const all=await DB.all();for(const kv of all){try{BUFS[kv[0]]=await ctx.decodeAudioData(kv[1].slice(0));}catch(e){}}}catch(e){}
