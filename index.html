@@ -65,8 +65,8 @@ body.map .pad small{display:block}
     <button class="purple" id="bName">NAME</button>
     <button id="bFx">FX/<br>ADV</button>
     <button class="green" id="bPadEdit">PAD<br>EDIT</button>
-    <div class="sl">VOL<input type="range" id="vol" min="0" max="1" step="0.01"></div>
-    <div class="sl">PITCH<input type="range" id="pitch" min="-12" max="12" step="1"></div>
+    <div class="sl"><span id="volL">VOL</span><input type="range" id="vol" min="0" max="1.5" step="0.01"></div>
+    <div class="sl"><span id="pitchL">PITCH</span><input type="range" id="pitch" min="-12" max="12" step="1"></div>
     <button class="save" id="bSave">SAVE</button>
     <button class="load" id="bLoad">LOAD</button>
     <button id="bVel" data-t="vel">VEL<br><span>OFF</span></button>
@@ -145,26 +145,24 @@ function makeImpulse(sec){
   for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.5);}
   return b;
 }
+const gv=c=>c.vol==null?1:c.vol, gr=c=>c.rev==null?0.15:c.rev, gd=c=>c.del==null?0:c.del;
+let convNode,delayNode;
 function initAudio(){
   if(ctx){if(ctx.state==='suspended')ctx.resume();return;}
   ctx=new (window.AudioContext||window.webkitAudioContext)();
   master=ctx.createGain();master.gain.value=S.vol;
   const comp=ctx.createDynamicsCompressor();
   master.connect(comp);comp.connect(ctx.destination);
-  bus=ctx.createGain();bus.connect(master);
-  const conv=ctx.createConvolver();conv.buffer=makeImpulse(1.6);
-  revSend=ctx.createGain();revSend.gain.value=S.rev;
-  bus.connect(revSend);revSend.connect(conv);conv.connect(master);
-  delay=ctx.createDelay(1.5);delay.delayTime.value=S.delT;
+  convNode=ctx.createConvolver();convNode.buffer=makeImpulse(1.6);convNode.connect(master);
+  delayNode=ctx.createDelay(1.5);delayNode.delayTime.value=S.delT;
   const fb=ctx.createGain();fb.gain.value=0.35;
-  delSend=ctx.createGain();delSend.gain.value=S.del;
-  bus.connect(delSend);delSend.connect(delay);delay.connect(fb);fb.connect(delay);delay.connect(master);
+  delayNode.connect(fb);fb.connect(delayNode);delayNode.connect(master);
   noiseBuf=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
   const nd=noiseBuf.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
 }
 function applyAudioParams(){
   if(!ctx)return;
-  master.gain.value=S.vol;revSend.gain.value=S.rev;delSend.gain.value=S.del;delay.delayTime.value=S.delT;
+  master.gain.value=S.vol;delayNode.delayTime.value=S.delT;
 }
 function tone(type,f0,f1,dur,amp,t,glide){
   const o=ctx.createOscillator(),g=ctx.createGain();
@@ -181,6 +179,9 @@ function noise(ft,freq,q,dur,amp,t){
 }
 function voice(c,v){
   const t=ctx.currentTime+0.005,f=Math.pow(2,(S.pitch+c.tune)/12),d=c.decay;
+  bus=ctx.createGain();bus.gain.value=gv(c);bus.connect(master);
+  if(gr(c)>0){const rs=ctx.createGain();rs.gain.value=gr(c);bus.connect(rs);rs.connect(convNode);}
+  if(gd(c)>0){const ds=ctx.createGain();ds.gain.value=gd(c);bus.connect(ds);ds.connect(delayNode);}
   if(c.k&&BUFS[c.k]){
     const src=ctx.createBufferSource();src.buffer=BUFS[c.k];src.playbackRate.value=f;
     const g=ctx.createGain();g.gain.value=v;
@@ -227,10 +228,16 @@ function buildPads(){
   }
 }
 function flash(i){const el=pads[i];el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),130);}
-function select(i){R.sel=i;pads.forEach((p,k)=>p.classList.toggle('sel',k===i));$('#sel').textContent='Selected: PAD '+(i+1);}
+function select(i){R.sel=i;pads.forEach((p,k)=>p.classList.toggle('sel',k===i));$('#sel').textContent='Selected: PAD '+(i+1);syncSliders();}
+function cfgs(){const k=S.kits[S.kit];return S.bank==='AB'?[k.A[R.sel],k.B[R.sel]]:[k[S.bank][R.sel]];}
+function syncLabels(){
+  const c=cfgs()[0];
+  $('#volL').textContent='VOL '+Math.round(gv(c)*100)+'%';
+  $('#pitchL').textContent='PITCH '+(c.tune>0?'+':'')+c.tune;
+}
+function syncSliders(){const c=cfgs()[0];$('#vol').value=gv(c);$('#pitch').value=c.tune;syncLabels();}
 function refreshUI(){
   $('#kitName').textContent=S.kits[S.kit].name;
-  $('#vol').value=S.vol;$('#pitch').value=S.pitch;
   $('#bkA').classList.toggle('act',S.bank==='A');
   $('#bkB').classList.toggle('act',S.bank==='B');
   $('#bkAB').classList.toggle('act',S.bank==='AB');
@@ -239,7 +246,7 @@ function refreshUI(){
   pads.forEach((p,k)=>{const cc=S.kits[S.kit][showBank][k];p.querySelector('em').textContent=(cc&&cc.k)?'♪ '+(cc.fn||'file'):'';});
 }
 function applyState(o){
-  const d=defaultState();S=Object.assign(d,o);
+  const d=defaultState();S=Object.assign(d,o);S.pitch=0;S.vol=0.8;
   if(!Array.isArray(S.kits)||S.kits.length<1)S.kits=d.kits;
   if(S.kit>=S.kits.length)S.kit=0;
   applyAudioParams();refreshUI();
@@ -254,8 +261,10 @@ document.querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>
 }));
 
 /* sliders */
-$('#vol').addEventListener('input',e=>{S.vol=+e.target.value;applyAudioParams();});
-$('#pitch').addEventListener('input',e=>{S.pitch=+e.target.value;});
+$('#vol').addEventListener('input',e=>{const v=+e.target.value;cfgs().forEach(c=>c.vol=v);syncLabels();});
+$('#pitch').addEventListener('input',e=>{const v=+e.target.value;cfgs().forEach(c=>c.tune=v);syncLabels();});
+$('#vol').addEventListener('change',()=>trigger(R.sel,1));
+$('#pitch').addEventListener('change',()=>trigger(R.sel,1));
 $('#kitPrev').addEventListener('click',()=>changeKit(-1));
 $('#kitNext').addEventListener('click',()=>changeKit(1));
 $('#bkA').addEventListener('click',()=>{S.bank='A';refreshUI();});
@@ -299,7 +308,7 @@ function openPadEdit(){
     '<div class="row"><button id="pe_test">▶ Test</button><button id="pe_close">बंद करें</button></div>');
   const test=()=>{initAudio();voice(c,1);};
   $('#pe_t').onchange=e=>{c.t=e.target.value;test();};
-  $('#pe_tune').oninput=e=>{c.tune=+e.target.value;$('#pe_tv').textContent=c.tune;};
+  $('#pe_tune').oninput=e=>{c.tune=+e.target.value;$('#pe_tv').textContent=c.tune;syncSliders();};
   $('#pe_tune').onchange=test;
   $('#pe_d').oninput=e=>{c.decay=+e.target.value;$('#pe_dv').textContent=c.decay;};
   $('#pe_d').onchange=test;
@@ -311,14 +320,17 @@ function openPadEdit(){
 $('#bPadEdit').addEventListener('click',openPadEdit);
 
 $('#bFx').addEventListener('click',()=>{
-  modal('<h3>FX / ADVANCED</h3>'+
-    '<label>Reverb: <b id="fx_rv">'+S.rev+'</b><input id="fx_r" type="range" min="0" max="1" step="0.05" value="'+S.rev+'"></label>'+
-    '<label>Delay (Echo): <b id="fx_dv">'+S.del+'</b><input id="fx_d" type="range" min="0" max="1" step="0.05" value="'+S.del+'"></label>'+
-    '<label>Delay Time (सेकंड): <b id="fx_tv">'+S.delT+'</b><input id="fx_t" type="range" min="0.05" max="1" step="0.05" value="'+S.delT+'"></label>'+
-    '<div class="row"><button id="fx_reset">किट रीसेट</button><button id="fx_close">बंद करें</button></div>');
-  $('#fx_r').oninput=e=>{S.rev=+e.target.value;$('#fx_rv').textContent=S.rev;applyAudioParams();};
-  $('#fx_d').oninput=e=>{S.del=+e.target.value;$('#fx_dv').textContent=S.del;applyAudioParams();};
+  const cs=cfgs(),c=cs[0];
+  modal('<h3>FX / ADVANCED — PAD '+(R.sel+1)+'</h3>'+
+    '<div style="font-size:12px;opacity:.8">Reverb और Delay सिर्फ़ इसी पैड के लिए हैं।</div>'+
+    '<label>Reverb: <b id="fx_rv">'+gr(c)+'</b><input id="fx_r" type="range" min="0" max="1" step="0.05" value="'+gr(c)+'"></label>'+
+    '<label>Delay (Echo): <b id="fx_dv">'+gd(c)+'</b><input id="fx_d" type="range" min="0" max="1" step="0.05" value="'+gd(c)+'"></label>'+
+    '<label>Delay Time (सेकंड, सभी पैड के लिए): <b id="fx_tv">'+S.delT+'</b><input id="fx_t" type="range" min="0.05" max="1" step="0.05" value="'+S.delT+'"></label>'+
+    '<div class="row"><button id="fx_test">▶ Test</button><button id="fx_reset">किट रीसेट</button><button id="fx_close">बंद करें</button></div>');
+  $('#fx_r').oninput=e=>{const v=+e.target.value;cs.forEach(x=>x.rev=v);$('#fx_rv').textContent=v;};
+  $('#fx_d').oninput=e=>{const v=+e.target.value;cs.forEach(x=>x.del=v);$('#fx_dv').textContent=v;};
   $('#fx_t').oninput=e=>{S.delT=+e.target.value;$('#fx_tv').textContent=S.delT;applyAudioParams();};
+  $('#fx_test').onclick=()=>trigger(R.sel,1);
   $('#fx_reset').onclick=()=>{if(confirm('इस किट के सारे बदलाव हटाकर ओरिजिनल करें?')){S.kits[S.kit]=JSON.parse(JSON.stringify(PRESETS[S.kit]||PRESETS[0]));refreshUI();toast('किट रीसेट हो गई');}};
   $('#fx_close').onclick=closeModal;
 });
@@ -343,8 +355,8 @@ function midiMsg(e){
   const [st,d1,d2]=e.data,cmd=st&0xf0;
   if(cmd===0x90&&d2>0&&d1>=36&&d1<=43){const i=d1-36;select(i);flash(i);trigger(i,d2/127);}
   else if(cmd===0xB0&&R.cc){
-    if(d1===7){S.vol=d2/127;applyAudioParams();refreshUI();}
-    else if(d1===1){S.pitch=Math.round(d2/127*24-12);refreshUI();}
+    if(d1===7){cfgs().forEach(c=>c.vol=d2/127*1.5);syncSliders();}
+    else if(d1===1){cfgs().forEach(c=>c.tune=Math.round(d2/127*24-12));syncSliders();}
   }
 }
 function bindMidi(){if(!midi)return;midi.inputs.forEach(inp=>{inp.onmidimessage=midiMsg;});midiStatus();}
