@@ -32,6 +32,8 @@ button[aria-pressed=true]{border-color:#ffb300;color:#ffd54f}
 .fav{flex:1;min-width:0;padding:2px;font-size:11px}
 .fav.has{border-color:#ffb300}
 #favLbl{font-size:11px;font-weight:800;color:#ffb300}
+.pad em{display:block;font-size:11px;font-weight:600;font-style:normal;opacity:.85;max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:2px auto 0;color:#ffd54f}
+.box .wide{width:100%;margin:6px 0;padding:10px;font-size:13px}
 #rot{display:none;text-align:center;font-size:11px;color:#ffb300}
 #pads{flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:10px;min-height:0;padding:2px}
 .pad{position:relative;border-radius:18px;border:3px solid #a9a9b4;background:radial-gradient(ellipse at 50% 30%,#3d3d3d,#101010);color:#fff;font-size:clamp(16px,3.6vw,30px);font-weight:800;touch-action:none;transition:transform .05s}
@@ -83,6 +85,7 @@ body.map .pad small{display:block}
   <div id="pads"></div>
 </div>
 <div id="modal"><div class="box" id="box"></div></div>
+<input type="file" id="fileIn" accept="audio/*" multiple hidden>
 <div id="toast"></div>
 
 <script>
@@ -117,6 +120,25 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');cl
 
 /* ---------- audio ---------- */
 let ctx,bus,master,noiseBuf,revSend,delSend,delay;
+const BUFS={};
+const DB={
+  db:null,
+  open(){return new Promise((res,rej)=>{
+    if(this.db)return res(this.db);
+    const r=indexedDB.open('octa_samples',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('s');
+    r.onsuccess=()=>{this.db=r.result;res(this.db);};
+    r.onerror=()=>rej(r.error);
+  });},
+  async put(k,v){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('s','readwrite');t.objectStore('s').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error);});},
+  async del(k){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('s','readwrite');t.objectStore('s').delete(k);t.oncomplete=res;t.onerror=()=>rej(t.error);});},
+  async all(){const db=await this.open();return new Promise((res,rej)=>{
+    const st=db.transaction('s').objectStore('s');
+    const kr=st.getAllKeys(),vr=st.getAll();
+    vr.onsuccess=()=>res(kr.result.map((k,i)=>[k,vr.result[i]]));
+    vr.onerror=()=>rej(vr.error);
+  });}
+};
 function makeImpulse(sec){
   const n=Math.floor(ctx.sampleRate*sec),b=ctx.createBuffer(2,n,ctx.sampleRate);
   for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.5);}
@@ -158,6 +180,11 @@ function noise(ft,freq,q,dur,amp,t){
 }
 function voice(c,v){
   const t=ctx.currentTime+0.005,f=Math.pow(2,(S.pitch+c.tune)/12),d=c.decay;
+  if(c.k&&BUFS[c.k]){
+    const src=ctx.createBufferSource();src.buffer=BUFS[c.k];src.playbackRate.value=f;
+    const g=ctx.createGain();g.gain.value=v;
+    src.connect(g);g.connect(bus);src.start(t);return;
+  }
   switch(c.t){
     case 'kick':tone('sine',160*f,45*f,0.45*d,1.0*v,t,0.12);noise('lowpass',1200,1,0.02,0.3*v,t);break;
     case 'snare':tone('triangle',200*f,120*f,0.12*d,0.5*v,t,0.08);noise('highpass',1800*f,0.7,0.22*d,0.7*v,t);break;
@@ -186,7 +213,7 @@ function buildPads(){
   const box=$('#pads');
   for(let i=0;i<8;i++){
     const el=document.createElement('button');
-    el.className='pad';el.innerHTML='PAD '+(i+1)+'<small>'+KEYS[i].toUpperCase()+'</small>';
+    el.className='pad';el.innerHTML='PAD '+(i+1)+'<small>'+KEYS[i].toUpperCase()+'</small><em></em>';
     el.addEventListener('pointerdown',e=>{
       e.preventDefault();select(i);flash(i);
       let vel=1;
@@ -207,6 +234,8 @@ function refreshUI(){
   $('#bkB').classList.toggle('act',S.bank==='B');
   $('#bkAB').classList.toggle('act',S.bank==='AB');
   select(R.sel);
+  const showBank=S.bank==='B'?'B':'A';
+  pads.forEach((p,k)=>{const cc=S.kits[S.kit][showBank][k];p.querySelector('em').textContent=(cc&&cc.k)?'♪ '+(cc.fn||'file'):'';});
   document.querySelectorAll('.fav').forEach((b,i)=>b.classList.toggle('has',!!lsGet('octa_fav_'+i)));
 }
 function applyState(o){
@@ -239,9 +268,19 @@ $('#bName').addEventListener('click',()=>{
 
 /* save / load */
 $('#bSave').addEventListener('click',()=>toast(lsSet('octa_save',JSON.stringify(S))?'सेव हो गया ✓':'सेव नहीं हो पाया'));
-$('#bLoad').addEventListener('click',()=>{
+function loadSetup(){
   const v=lsGet('octa_save');if(!v){toast('कोई सेव किया हुआ सेटअप नहीं मिला');return;}
   try{applyState(JSON.parse(v));toast('लोड हो गया ✓');}catch(e){toast('लोड में दिक्कत आई');}
+}
+$('#bLoad').addEventListener('click',()=>{
+  modal('<h3>LOAD</h3>'+
+    '<button class="wide" id="ld_audio">🎵 ऑडियो फ़ाइल लगाएँ (PAD '+(R.sel+1)+' से)</button>'+
+    '<div style="font-size:12px;opacity:.8;margin-bottom:8px">एक साथ कई फ़ाइलें चुनेंगे तो वे PAD '+(R.sel+1)+' से आगे क्रम में लगेंगी।</div>'+
+    '<button class="wide" id="ld_setup">💾 सेव किया हुआ सेटअप लोड करें</button>'+
+    '<button class="wide" id="ld_close">बंद करें</button>');
+  $('#ld_audio').onclick=()=>$('#fileIn').click();
+  $('#ld_setup').onclick=()=>{closeModal();loadSetup();};
+  $('#ld_close').onclick=closeModal;
 });
 
 /* favourites */
@@ -275,6 +314,8 @@ function openPadEdit(){
     '<label>आवाज़ (Sound)<select id="pe_t">'+Object.keys(TYPES).map(k=>'<option value="'+k+'"'+(k===c.t?' selected':'')+'>'+TYPES[k]+'</option>').join('')+'</select></label>'+
     '<label>Tune: <b id="pe_tv">'+c.tune+'</b><input id="pe_tune" type="range" min="-12" max="12" step="1" value="'+c.tune+'"></label>'+
     '<label>Decay: <b id="pe_dv">'+c.decay+'</b><input id="pe_d" type="range" min="0.3" max="2.5" step="0.1" value="'+c.decay+'"></label>'+
+    '<button class="wide" id="pe_file">🎵 इस पैड पर ऑडियो फ़ाइल लगाएँ</button>'+
+    (c.k?'<div style="font-size:12px;color:#ffd54f">♪ '+(c.fn||'file')+'</div><button class="wide" id="pe_rm">✖ फ़ाइल हटाकर पहले वाली आवाज़ लौटाएँ</button>':'')+
     '<div class="row"><button id="pe_test">▶ Test</button><button id="pe_close">बंद करें</button></div>');
   const test=()=>{initAudio();voice(c,1);};
   $('#pe_t').onchange=e=>{c.t=e.target.value;test();};
@@ -283,6 +324,9 @@ function openPadEdit(){
   $('#pe_d').oninput=e=>{c.decay=+e.target.value;$('#pe_dv').textContent=c.decay;};
   $('#pe_d').onchange=test;
   $('#pe_test').onclick=test;$('#pe_close').onclick=closeModal;
+  $('#pe_file').onclick=()=>$('#fileIn').click();
+  const rm=$('#pe_rm');
+  if(rm)rm.onclick=async()=>{try{await DB.del(c.k);}catch(e){}delete BUFS[c.k];delete c.k;delete c.fn;refreshUI();closeModal();toast('फ़ाइल हटा दी गई');};
 }
 $('#bPadEdit').addEventListener('click',openPadEdit);
 
@@ -336,7 +380,32 @@ $('#bMidi').addEventListener('click',async()=>{
 $('#bCc').addEventListener('click',()=>{R.cc=!R.cc;$('#bCc').setAttribute('aria-pressed',R.cc);toast(R.cc?'CC कंट्रोल चालू (CC7=Vol, CC1=Pitch)':'CC कंट्रोल बंद');});
 
 /* start */
+async function assignFile(file,bank,i){
+  const key=S.kit+'_'+bank+'_'+i;
+  const ab=await file.arrayBuffer();
+  initAudio();
+  const buf=await ctx.decodeAudioData(ab.slice(0));
+  try{await DB.put(key,ab);}catch(e){}
+  BUFS[key]=buf;
+  const c=S.kits[S.kit][bank][i];c.k=key;c.fn=file.name.slice(0,24);
+}
+$('#fileIn').addEventListener('change',async e=>{
+  const files=Array.from(e.target.files);e.target.value='';
+  if(!files.length)return;
+  const bank=S.bank==='B'?'B':'A';let n=0;
+  for(let j=0;j<files.length&&R.sel+j<8;j++){
+    const f=files[j];
+    if(f.size>10*1024*1024){toast('"'+f.name+'" बहुत बड़ी है (10MB तक ठीक है)');continue;}
+    try{await assignFile(f,bank,R.sel+j);n++;}catch(err){toast('"'+f.name+'" नहीं खुल पाई — WAV या MP3 चुनें');}
+  }
+  closeModal();refreshUI();
+  if(n)toast(n+' फ़ाइल लगाई गई ✓ (BANK '+bank+')');
+});
+async function preload(){
+  try{const all=await DB.all();for(const kv of all){try{BUFS[kv[0]]=await ctx.decodeAudioData(kv[1].slice(0));}catch(e){}}}catch(e){}
+}
 buildPads();refreshUI();
+try{initAudio();preload();}catch(e){}
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerdown',()=>{if(ctx&&ctx.state==='suspended')ctx.resume();},{passive:true});
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigator.serviceWorker.register('sw.js').catch(()=>{});}
