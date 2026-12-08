@@ -46,6 +46,16 @@ jobs:
         run: |
           sed -i 's|<item name="android:background">@null</item>|<item name="android:background">@null</item><item name="android:windowBackground">#0B0B0B</item><item name="android:statusBarColor">#0B0B0B</item><item name="android:navigationBarColor">#0B0B0B</item>|' android/app/src/main/res/values/styles.xml
 
+      - name: Pakka signing key lagao (taaki naya APK purane ke upar install ho)
+        run: |
+          if [ -f debug.keystore ]; then
+            mkdir -p ~/.android
+            cp debug.keystore ~/.android/debug.keystore
+            echo "Fixed debug.keystore use ho rahi hai"
+          else
+            echo "debug.keystore repo me nahi mili: har build ki nayi key banegi"
+          fi
+
       - name: Sync aur APK build
         run: |
           npx cap sync android
