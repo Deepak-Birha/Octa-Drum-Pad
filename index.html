@@ -329,9 +329,11 @@ $('#bLoad').addEventListener('click',()=>{
   modal('<h3>LOAD</h3>'+
     '<button class="wide" id="ld_audio">🎵 8 ऑडियो फ़ाइलें एक साथ लोड करें</button>'+
     '<div style="font-size:12px;opacity:.8;margin-bottom:8px">एक साथ 8 फ़ाइलें चुनें। वे नाम के क्रम से PAD 1 से PAD 8 पर लगेंगी (जैसे 1.wav, 2.wav ... 8.wav)। 8 से कम चुनीं तो बाकी पैड की आवाज़ वैसी ही रहेगी।</div>'+
+    '<button class="wide" id="ld_one">🎵 सिर्फ़ PAD '+(R.sel+1)+' पर एक फ़ाइल लगाएँ</button>'+
     '<button class="wide" id="ld_setup">💾 सेव किया हुआ सेटअप लोड करें</button>'+
     '<button class="wide" id="ld_close">बंद करें</button>');
   $('#ld_audio').onclick=()=>{R.fm='all';$('#fileIn').click();};
+  $('#ld_one').onclick=()=>{R.fm='one';$('#fileIn').click();};
   $('#ld_setup').onclick=()=>{closeModal();loadSetup();};
   $('#ld_close').onclick=closeModal;
 });
@@ -428,7 +430,8 @@ async function assignFile(file,bank,i){
 $('#fileIn').addEventListener('change',async e=>{
   const files=Array.from(e.target.files);e.target.value='';
   if(!files.length)return;
-  const all=R.fm!=='one';
+  const all=R.fm!=='one'&&files.length>1;
+  if(R.fm==='all'&&files.length===1)toast('सिर्फ़ 1 फ़ाइल मिली — PAD '+(R.sel+1)+' पर लगा रहा हूँ');
   if(all)files.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
   const start=all?0:R.sel,max=all?8:1;
   const bank=S.bank==='B'?'B':'A';let n=0;
