@@ -400,6 +400,7 @@ function midiMsg(e){
   if(!R.midi)return;
   const [st,d1,d2]=e.data,cmd=st&0xf0;
   if(cmd===0x90&&d2>0&&d1>=36&&d1<=43){const i=d1-36;select(i);flash(i);trigger(i,d2/127);}
+  else if(cmd===0xC0){S.kit=d1%S.kits.length;refreshUI();toast('KIT '+(S.kit+1)+'/'+S.kits.length);}
   else if(cmd===0xB0&&R.cc){
     if(d1===7){cfgs().forEach(c=>c.vol=d2/127*1.5);syncSliders();}
     else if(d1===1){cfgs().forEach(c=>c.tune=Math.round(d2/127*24-12));syncSliders();}
