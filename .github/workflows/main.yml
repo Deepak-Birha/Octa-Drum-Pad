@@ -1,4 +1,4 @@
-name: Build APK
+name: Build APK v4
 
 on:
   workflow_dispatch:
@@ -29,11 +29,43 @@ jobs:
         run: |
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          npx cap init "Octa Drum Pad" com.shubham.drumpad --web-dir=www
+          cat > capacitor.config.json <<'CFG'
+          {
+            "appId": "com.shubham.octadrumpad",
+            "appName": "Octa Drum Pad",
+            "webDir": "www",
+            "backgroundColor": "#0b0b0b"
+          }
+          CFG
           npx cap add android
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Apna icon lagao (Capacitor ka default icon hatao)
+        run: |
+          pip install pillow
+          echo "aW1wb3J0IG9zLCBnbG9iCmZyb20gUElMIGltcG9ydCBJbWFnZSwgSW1hZ2VEcmF3CgpSRVMgPSAnYW5kcm9pZC9hcHAvc3JjL21haW4vcmVzJwpCRyA9ICgxMSwgMTEsIDExLCAyNTUpCkJHX0hFWCA9ICcjMEIwQjBCJwoKbmFtZSA9ICdpY29uLTUxMi5wbmcnIGlmIG9zLnBhdGguZXhpc3RzKCdpY29uLTUxMi5wbmcnKSBlbHNlICdpY29uLTE5Mi5wbmcnCnNyYyA9IEltYWdlLm9wZW4obmFtZSkuY29udmVydCgnUkdCQScpCnByaW50KCdpY29uIHNvdXJjZTonLCBuYW1lLCBzcmMuc2l6ZSkKdywgaCA9IHNyYy5zaXplCm0gPSBtaW4odywgaCkKc3JjID0gc3JjLmNyb3AoKCh3IC0gbSkgLy8gMiwgKGggLSBtKSAvLyAyLCAodyArIG0pIC8vIDIsIChoICsgbSkgLy8gMikpCmZsYXQgPSBJbWFnZS5uZXcoJ1JHQkEnLCBzcmMuc2l6ZSwgQkcpCmZsYXQuYWxwaGFfY29tcG9zaXRlKHNyYykKClNJWkVTID0geydtZHBpJzogKDQ4LCAxMDgpLCAnaGRwaSc6ICg3MiwgMTYyKSwgJ3hoZHBpJzogKDk2LCAyMTYpLAogICAgICAgICAneHhoZHBpJzogKDE0NCwgMzI0KSwgJ3h4eGhkcGknOiAoMTkyLCA0MzIpfQoKCmRlZiBtYWtlX3JvdW5kKGltZyk6CiAgICBuID0gaW1nLnNpemVbMF0KICAgIGJhc2UgPSBJbWFnZS5uZXcoJ1JHQkEnLCAobiwgbiksIEJHKQogICAgayA9IGludChuICogMC43OCkKICAgIGJhc2UucGFzdGUoaW1nLnJlc2l6ZSgoaywgayksIEltYWdlLkxBTkNaT1MpLCAoKG4gLSBrKSAvLyAyLCAobiAtIGspIC8vIDIpKQogICAgbWFzayA9IEltYWdlLm5ldygnTCcsIChuICogNCwgbiAqIDQpLCAwKQogICAgSW1hZ2VEcmF3LkRyYXcobWFzaykuZWxsaXBzZSgoMCwgMCwgbiAqIDQgLSAxLCBuICogNCAtIDEpLCBmaWxsPTI1NSkKICAgIG1hc2sgPSBtYXNrLnJlc2l6ZSgobiwgbiksIEltYWdlLkxBTkNaT1MpCiAgICBvdXQgPSBJbWFnZS5uZXcoJ1JHQkEnLCAobiwgbiksICgwLCAwLCAwLCAwKSkKICAgIG91dC5wYXN0ZShiYXNlLCAoMCwgMCksIG1hc2spCiAgICByZXR1cm4gb3V0CgoKY291bnQgPSAwCmZvciBkcGksIChweCwgZmcpIGluIFNJWkVTLml0ZW1zKCk6CiAgICBkID0gUkVTICsgJy9taXBtYXAtJyArIGRwaQogICAgb3MubWFrZWRpcnMoZCwgZXhpc3Rfb2s9VHJ1ZSkKICAgIGZvciBmIGluIGdsb2IuZ2xvYihkICsgJy9pY19sYXVuY2hlcionKToKICAgICAgICBvcy5yZW1vdmUoZikKICAgIHNxID0gZmxhdC5yZXNpemUoKHB4LCBweCksIEltYWdlLkxBTkNaT1MpCiAgICBzcS5zYXZlKGQgKyAnL2ljX2xhdW5jaGVyLnBuZycpCiAgICBtYWtlX3JvdW5kKHNxKS5zYXZlKGQgKyAnL2ljX2xhdW5jaGVyX3JvdW5kLnBuZycpCiAgICBjYW52YXMgPSBJbWFnZS5uZXcoJ1JHQkEnLCAoZmcsIGZnKSwgKDAsIDAsIDAsIDApKQogICAgaW5uZXIgPSBpbnQoZmcgKiAwLjY2KQogICAgY2FudmFzLnBhc3RlKHNyYy5yZXNpemUoKGlubmVyLCBpbm5lciksIEltYWdlLkxBTkNaT1MpLCAoKGZnIC0gaW5uZXIpIC8vIDIsIChmZyAtIGlubmVyKSAvLyAyKSkKICAgIGNhbnZhcy5zYXZlKGQgKyAnL29jdGFfaWNvbl9mZy5wbmcnKQogICAgY291bnQgKz0gMwoKb3MubWFrZWRpcnMoUkVTICsgJy9taXBtYXAtYW55ZHBpLXYyNicsIGV4aXN0X29rPVRydWUpCnhtbCA9ICgnPD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz5cbicKICAgICAgICc8YWRhcHRpdmUtaWNvbiB4bWxuczphbmRyb2lkPSJodHRwOi8vc2NoZW1hcy5hbmRyb2lkLmNvbS9hcGsvcmVzL2FuZHJvaWQiPlxuJwogICAgICAgJyAgICA8YmFja2dyb3VuZCBhbmRyb2lkOmRyYXdhYmxlPSJAY29sb3Ivb2N0YV9pY29uX2JnIi8+XG4nCiAgICAgICAnICAgIDxmb3JlZ3JvdW5kIGFuZHJvaWQ6ZHJhd2FibGU9IkBtaXBtYXAvb2N0YV9pY29uX2ZnIi8+XG4nCiAgICAgICAnPC9hZGFwdGl2ZS1pY29uPlxuJykKZm9yIG4gaW4gKCdpY19sYXVuY2hlcicsICdpY19sYXVuY2hlcl9yb3VuZCcpOgogICAgb3BlbihSRVMgKyAnL21pcG1hcC1hbnlkcGktdjI2LycgKyBuICsgJy54bWwnLCAndycpLndyaXRlKHhtbCkKCm9zLm1ha2VkaXJzKFJFUyArICcvdmFsdWVzJywgZXhpc3Rfb2s9VHJ1ZSkKb3BlbihSRVMgKyAnL3ZhbHVlcy9vY3RhX2ljb25fYmcueG1sJywgJ3cnKS53cml0ZSgKICAgICc8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJ1dGYtOCI/PlxuPHJlc291cmNlcz5cbicKICAgICcgICAgPGNvbG9yIG5hbWU9Im9jdGFfaWNvbl9iZyI+JyArIEJHX0hFWCArICc8L2NvbG9yPlxuPC9yZXNvdXJjZXM+XG4nKQpwcmludCgnSUNPTlMgUkVBRFk6JywgY291bnQsICdwbmcgKyAyIGFkYXB0aXZlIHhtbCArIDEgY29sb3IgZmlsZScpCg==" | base64 -d > make_icons.py
+          python make_icons.py
+          sed -i 's|@drawable/splash|@color/octa_icon_bg|' android/app/src/main/res/values/styles.xml || true
+          echo "--- AndroidManifest me icon ---"
+          grep -n "icon" android/app/src/main/AndroidManifest.xml || true
+          echo "--- mipmap-xxxhdpi ---"
+          ls -l android/app/src/main/res/mipmap-xxxhdpi
 
       - name: Screen landscape me lock karo
         run: sed -i '0,/<activity/s//<activity android:screenOrientation="landscape"/' android/app/src/main/AndroidManifest.xml
+
+      - name: Dark theme set karo (safed patti hatane ke liye)
+        run: |
+          sed -i 's|<item name="android:background">@null</item>|<item name="android:background">@null</item><item name="android:windowBackground">#0B0B0B</item><item name="android:statusBarColor">#0B0B0B</item><item name="android:navigationBarColor">#0B0B0B</item>|' android/app/src/main/res/values/styles.xml
+
+      - name: Pakka signing key lagao (taaki naya APK purane ke upar install ho)
+        run: |
+          mkdir -p ~/.android
+          echo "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" | base64 -d > ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -i androiddebugkey
 
       - name: Sync aur APK build
         run: |
@@ -42,8 +74,18 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
+      - name: APK ke andar ka package aur icon dikhao (jaanch)
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          AAPT=$(ls -d "$SDK"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+          echo "aapt2: $AAPT"
+          "$AAPT" dump badging "$APK" | grep -E "^package|application-label:|application-icon|launchable-activity" || true
+          echo "--- APK ke andar icon files ---"
+          unzip -Z1 "$APK" | grep -E "ic_launcher|octa_icon" || true
+
       - name: APK upload karo
         uses: actions/upload-artifact@v4
         with:
-          name: octa-drum-pad-apk
+          name: octa-drum-pad-apk-v4
           path: android/app/build/outputs/apk/debug/app-debug.apk
