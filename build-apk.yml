@@ -1,4 +1,4 @@
-name: Build APK
+name: Build APK v3 (icon)
 
 on:
   workflow_dispatch:
@@ -46,66 +46,13 @@ jobs:
       - name: Apna icon lagao (Capacitor ka default icon hatao)
         run: |
           pip install pillow
-          python - <<'PY'
-          import os, glob
-          from PIL import Image, ImageDraw
-
-          RES = 'android/app/src/main/res'
-          BG = '#0B0B0B'
-
-          src = Image.open('icon-512.png').convert('RGBA')
-          w, h = src.size
-          m = min(w, h)                      # square crop (beech se)
-          src = src.crop(((w - m) // 2, (h - m) // 2, (w + m) // 2, (h + m) // 2))
-
-          # density: (purana launcher icon px, adaptive icon foreground px)
-          SIZES = {'mdpi': (48, 108), 'hdpi': (72, 162), 'xhdpi': (96, 216),
-                   'xxhdpi': (144, 324), 'xxxhdpi': (192, 432)}
-
-          def make_round(img):
-              n = img.size[0]
-              base = Image.new('RGBA', (n, n), (11, 11, 11, 255))
-              k = int(n * 0.78)              # gol kinare se kate nahi, isliye thoda chhota
-              small = img.resize((k, k), Image.LANCZOS)
-              base.paste(small, ((n - k) // 2, (n - k) // 2))
-              mask = Image.new('L', (n * 4, n * 4), 0)
-              ImageDraw.Draw(mask).ellipse((0, 0, n * 4 - 1, n * 4 - 1), fill=255)
-              mask = mask.resize((n, n), Image.LANCZOS)
-              out = Image.new('RGBA', (n, n), (0, 0, 0, 0))
-              out.paste(base, (0, 0), mask)
-              return out
-
-          for name, (px, fg) in SIZES.items():
-              d = RES + '/mipmap-' + name
-              os.makedirs(d, exist_ok=True)
-              for f in glob.glob(d + '/ic_launcher*.webp'):
-                  os.remove(f)
-              sq = src.resize((px, px), Image.LANCZOS)
-              sq.save(d + '/ic_launcher.png')
-              make_round(sq).save(d + '/ic_launcher_round.png')
-              canvas = Image.new('RGBA', (fg, fg), (0, 0, 0, 0))
-              inner = int(fg * 0.66)         # adaptive icon ka surakshit hissa
-              ic = src.resize((inner, inner), Image.LANCZOS)
-              canvas.paste(ic, ((fg - inner) // 2, (fg - inner) // 2))
-              canvas.save(d + '/octa_icon_fg.png')
-
-          os.makedirs(RES + '/mipmap-anydpi-v26', exist_ok=True)
-          xml = ('<?xml version="1.0" encoding="utf-8"?>\n'
-                 '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
-                 '    <background android:drawable="@color/octa_icon_bg"/>\n'
-                 '    <foreground android:drawable="@mipmap/octa_icon_fg"/>\n'
-                 '</adaptive-icon>\n')
-          for n in ('ic_launcher', 'ic_launcher_round'):
-              open(RES + '/mipmap-anydpi-v26/' + n + '.xml', 'w').write(xml)
-
-          os.makedirs(RES + '/values', exist_ok=True)
-          open(RES + '/values/octa_icon_bg.xml', 'w').write(
-              '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
-              '    <color name="octa_icon_bg">' + BG + '</color>\n</resources>\n')
-          print('icons ready')
-          PY
-          # shuruaat ki splash screen se Capacitor ka logo hatao (gehra background)
+          echo "aW1wb3J0IG9zLCBnbG9iCmZyb20gUElMIGltcG9ydCBJbWFnZSwgSW1hZ2VEcmF3CgpSRVMgPSAnYW5kcm9pZC9hcHAvc3JjL21haW4vcmVzJwpCRyA9ICgxMSwgMTEsIDExLCAyNTUpCkJHX0hFWCA9ICcjMEIwQjBCJwoKbmFtZSA9ICdpY29uLTUxMi5wbmcnIGlmIG9zLnBhdGguZXhpc3RzKCdpY29uLTUxMi5wbmcnKSBlbHNlICdpY29uLTE5Mi5wbmcnCnNyYyA9IEltYWdlLm9wZW4obmFtZSkuY29udmVydCgnUkdCQScpCnByaW50KCdpY29uIHNvdXJjZTonLCBuYW1lLCBzcmMuc2l6ZSkKdywgaCA9IHNyYy5zaXplCm0gPSBtaW4odywgaCkKc3JjID0gc3JjLmNyb3AoKCh3IC0gbSkgLy8gMiwgKGggLSBtKSAvLyAyLCAodyArIG0pIC8vIDIsIChoICsgbSkgLy8gMikpCmZsYXQgPSBJbWFnZS5uZXcoJ1JHQkEnLCBzcmMuc2l6ZSwgQkcpCmZsYXQuYWxwaGFfY29tcG9zaXRlKHNyYykKClNJWkVTID0geydtZHBpJzogKDQ4LCAxMDgpLCAnaGRwaSc6ICg3MiwgMTYyKSwgJ3hoZHBpJzogKDk2LCAyMTYpLAogICAgICAgICAneHhoZHBpJzogKDE0NCwgMzI0KSwgJ3h4eGhkcGknOiAoMTkyLCA0MzIpfQoKCmRlZiBtYWtlX3JvdW5kKGltZyk6CiAgICBuID0gaW1nLnNpemVbMF0KICAgIGJhc2UgPSBJbWFnZS5uZXcoJ1JHQkEnLCAobiwgbiksIEJHKQogICAgayA9IGludChuICogMC43OCkKICAgIGJhc2UucGFzdGUoaW1nLnJlc2l6ZSgoaywgayksIEltYWdlLkxBTkNaT1MpLCAoKG4gLSBrKSAvLyAyLCAobiAtIGspIC8vIDIpKQogICAgbWFzayA9IEltYWdlLm5ldygnTCcsIChuICogNCwgbiAqIDQpLCAwKQogICAgSW1hZ2VEcmF3LkRyYXcobWFzaykuZWxsaXBzZSgoMCwgMCwgbiAqIDQgLSAxLCBuICogNCAtIDEpLCBmaWxsPTI1NSkKICAgIG1hc2sgPSBtYXNrLnJlc2l6ZSgobiwgbiksIEltYWdlLkxBTkNaT1MpCiAgICBvdXQgPSBJbWFnZS5uZXcoJ1JHQkEnLCAobiwgbiksICgwLCAwLCAwLCAwKSkKICAgIG91dC5wYXN0ZShiYXNlLCAoMCwgMCksIG1hc2spCiAgICByZXR1cm4gb3V0CgoKY291bnQgPSAwCmZvciBkcGksIChweCwgZmcpIGluIFNJWkVTLml0ZW1zKCk6CiAgICBkID0gUkVTICsgJy9taXBtYXAtJyArIGRwaQogICAgb3MubWFrZWRpcnMoZCwgZXhpc3Rfb2s9VHJ1ZSkKICAgIGZvciBmIGluIGdsb2IuZ2xvYihkICsgJy9pY19sYXVuY2hlcionKToKICAgICAgICBvcy5yZW1vdmUoZikKICAgIHNxID0gZmxhdC5yZXNpemUoKHB4LCBweCksIEltYWdlLkxBTkNaT1MpCiAgICBzcS5zYXZlKGQgKyAnL2ljX2xhdW5jaGVyLnBuZycpCiAgICBtYWtlX3JvdW5kKHNxKS5zYXZlKGQgKyAnL2ljX2xhdW5jaGVyX3JvdW5kLnBuZycpCiAgICBjYW52YXMgPSBJbWFnZS5uZXcoJ1JHQkEnLCAoZmcsIGZnKSwgKDAsIDAsIDAsIDApKQogICAgaW5uZXIgPSBpbnQoZmcgKiAwLjY2KQogICAgY2FudmFzLnBhc3RlKHNyYy5yZXNpemUoKGlubmVyLCBpbm5lciksIEltYWdlLkxBTkNaT1MpLCAoKGZnIC0gaW5uZXIpIC8vIDIsIChmZyAtIGlubmVyKSAvLyAyKSkKICAgIGNhbnZhcy5zYXZlKGQgKyAnL29jdGFfaWNvbl9mZy5wbmcnKQogICAgY291bnQgKz0gMwoKb3MubWFrZWRpcnMoUkVTICsgJy9taXBtYXAtYW55ZHBpLXYyNicsIGV4aXN0X29rPVRydWUpCnhtbCA9ICgnPD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz5cbicKICAgICAgICc8YWRhcHRpdmUtaWNvbiB4bWxuczphbmRyb2lkPSJodHRwOi8vc2NoZW1hcy5hbmRyb2lkLmNvbS9hcGsvcmVzL2FuZHJvaWQiPlxuJwogICAgICAgJyAgICA8YmFja2dyb3VuZCBhbmRyb2lkOmRyYXdhYmxlPSJAY29sb3Ivb2N0YV9pY29uX2JnIi8+XG4nCiAgICAgICAnICAgIDxmb3JlZ3JvdW5kIGFuZHJvaWQ6ZHJhd2FibGU9IkBtaXBtYXAvb2N0YV9pY29uX2ZnIi8+XG4nCiAgICAgICAnPC9hZGFwdGl2ZS1pY29uPlxuJykKZm9yIG4gaW4gKCdpY19sYXVuY2hlcicsICdpY19sYXVuY2hlcl9yb3VuZCcpOgogICAgb3BlbihSRVMgKyAnL21pcG1hcC1hbnlkcGktdjI2LycgKyBuICsgJy54bWwnLCAndycpLndyaXRlKHhtbCkKCm9zLm1ha2VkaXJzKFJFUyArICcvdmFsdWVzJywgZXhpc3Rfb2s9VHJ1ZSkKb3BlbihSRVMgKyAnL3ZhbHVlcy9vY3RhX2ljb25fYmcueG1sJywgJ3cnKS53cml0ZSgKICAgICc8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJ1dGYtOCI/PlxuPHJlc291cmNlcz5cbicKICAgICcgICAgPGNvbG9yIG5hbWU9Im9jdGFfaWNvbl9iZyI+JyArIEJHX0hFWCArICc8L2NvbG9yPlxuPC9yZXNvdXJjZXM+XG4nKQpwcmludCgnSUNPTlMgUkVBRFk6JywgY291bnQsICdwbmcgKyAyIGFkYXB0aXZlIHhtbCArIDEgY29sb3IgZmlsZScpCg==" | base64 -d > make_icons.py
+          python make_icons.py
           sed -i 's|@drawable/splash|@color/octa_icon_bg|' android/app/src/main/res/values/styles.xml || true
+          echo "--- AndroidManifest me icon ---"
+          grep -n "icon" android/app/src/main/AndroidManifest.xml || true
+          echo "--- mipmap-xxxhdpi ---"
+          ls -l android/app/src/main/res/mipmap-xxxhdpi
 
       - name: Screen landscape me lock karo
         run: sed -i '0,/<activity/s//<activity android:screenOrientation="landscape"/' android/app/src/main/AndroidManifest.xml
@@ -134,5 +81,5 @@ jobs:
       - name: APK upload karo
         uses: actions/upload-artifact@v4
         with:
-          name: octa-drum-pad-apk
+          name: octa-drum-pad-apk-v3
           path: android/app/build/outputs/apk/debug/app-debug.apk
