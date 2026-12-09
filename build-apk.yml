@@ -39,6 +39,74 @@ jobs:
           CFG
           npx cap add android
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Apna icon lagao (Capacitor ka default icon hatao)
+        run: |
+          pip install pillow
+          python - <<'PY'
+          import os, glob
+          from PIL import Image, ImageDraw
+
+          RES = 'android/app/src/main/res'
+          BG = '#0B0B0B'
+
+          src = Image.open('icon-512.png').convert('RGBA')
+          w, h = src.size
+          m = min(w, h)                      # square crop (beech se)
+          src = src.crop(((w - m) // 2, (h - m) // 2, (w + m) // 2, (h + m) // 2))
+
+          # density: (purana launcher icon px, adaptive icon foreground px)
+          SIZES = {'mdpi': (48, 108), 'hdpi': (72, 162), 'xhdpi': (96, 216),
+                   'xxhdpi': (144, 324), 'xxxhdpi': (192, 432)}
+
+          def make_round(img):
+              n = img.size[0]
+              base = Image.new('RGBA', (n, n), (11, 11, 11, 255))
+              k = int(n * 0.78)              # gol kinare se kate nahi, isliye thoda chhota
+              small = img.resize((k, k), Image.LANCZOS)
+              base.paste(small, ((n - k) // 2, (n - k) // 2))
+              mask = Image.new('L', (n * 4, n * 4), 0)
+              ImageDraw.Draw(mask).ellipse((0, 0, n * 4 - 1, n * 4 - 1), fill=255)
+              mask = mask.resize((n, n), Image.LANCZOS)
+              out = Image.new('RGBA', (n, n), (0, 0, 0, 0))
+              out.paste(base, (0, 0), mask)
+              return out
+
+          for name, (px, fg) in SIZES.items():
+              d = RES + '/mipmap-' + name
+              os.makedirs(d, exist_ok=True)
+              for f in glob.glob(d + '/ic_launcher*.webp'):
+                  os.remove(f)
+              sq = src.resize((px, px), Image.LANCZOS)
+              sq.save(d + '/ic_launcher.png')
+              make_round(sq).save(d + '/ic_launcher_round.png')
+              canvas = Image.new('RGBA', (fg, fg), (0, 0, 0, 0))
+              inner = int(fg * 0.66)         # adaptive icon ka surakshit hissa
+              ic = src.resize((inner, inner), Image.LANCZOS)
+              canvas.paste(ic, ((fg - inner) // 2, (fg - inner) // 2))
+              canvas.save(d + '/octa_icon_fg.png')
+
+          os.makedirs(RES + '/mipmap-anydpi-v26', exist_ok=True)
+          xml = ('<?xml version="1.0" encoding="utf-8"?>\n'
+                 '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                 '    <background android:drawable="@color/octa_icon_bg"/>\n'
+                 '    <foreground android:drawable="@mipmap/octa_icon_fg"/>\n'
+                 '</adaptive-icon>\n')
+          for n in ('ic_launcher', 'ic_launcher_round'):
+              open(RES + '/mipmap-anydpi-v26/' + n + '.xml', 'w').write(xml)
+
+          os.makedirs(RES + '/values', exist_ok=True)
+          open(RES + '/values/octa_icon_bg.xml', 'w').write(
+              '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+              '    <color name="octa_icon_bg">' + BG + '</color>\n</resources>\n')
+          print('icons ready')
+          PY
+          # shuruaat ki splash screen se Capacitor ka logo hatao (gehra background)
+          sed -i 's|@drawable/splash|@color/octa_icon_bg|' android/app/src/main/res/values/styles.xml || true
+
       - name: Screen landscape me lock karo
         run: sed -i '0,/<activity/s//<activity android:screenOrientation="landscape"/' android/app/src/main/AndroidManifest.xml
 
